@@ -1,4 +1,3 @@
-using CarWash.Application;
 using CarWash.Application.Services;
 using CarWash.Domain;
 using CarWash.Infrastructure.InMemory;
@@ -6,10 +5,8 @@ using CarWash.Infrastructure.InMemory;
 namespace CarWash.Tests;
 
 /// <summary>Сервис аналитики с тестовым расписанием.</summary>
-public sealed class CarWashFixture : IDisposable
+public sealed class CarWashFixture
 {
-    private readonly CarWashGate _gate = new();
-
     public DateTimeOffset ReferenceTime { get; }
 
     public AnalyticsService Analytics { get; }
@@ -19,17 +16,12 @@ public sealed class CarWashFixture : IDisposable
         var seed = new CarWashSeed();
         ReferenceTime = seed.ReferenceTime;
         Analytics = new(
-            new InMemoryRepository<Order>(seed.Orders),
-            new InMemoryRepository<Client>(seed.Clients),
-            new InMemoryRepository<Vehicle>(seed.Vehicles),
-            new InMemoryRepository<Service>(seed.Services),
-            new FixedTimeProvider(seed.ReferenceTime),
-            _gate);
-    }
-
-    public void Dispose()
-    {
-        _gate.Dispose();
+            new InMemoryAnalyticsRepository(
+                new InMemoryRepository<Order>(seed.Orders),
+                new InMemoryRepository<Client>(seed.Clients),
+                new InMemoryRepository<Vehicle>(seed.Vehicles),
+                new InMemoryRepository<Service>(seed.Services)),
+            new FixedTimeProvider(seed.ReferenceTime));
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset time) : TimeProvider

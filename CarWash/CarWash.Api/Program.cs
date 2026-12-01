@@ -31,6 +31,7 @@ builder.Services.AddScoped<ICrudService<ClientDto, ClientEditDto>, ClientService
 builder.Services.AddScoped<ICrudService<VehicleDto, VehicleEditDto>, VehicleService>();
 builder.Services.AddScoped<ICrudService<OrderDto, OrderEditDto>, OrderService>();
 builder.Services.AddScoped<IAnalyticsService, AnalyticsService>();
+builder.Services.AddScoped<IAnalyticsRepository, MySqlAnalyticsRepository>();
 
 var app = builder.Build();
 

@@ -47,4 +47,4 @@ jobs:
       - name: Run tests
         env:
           CARWASH_TEST_CONNECTION: 'Server=127.0.0.1;Port=${{ job.services.mysql.ports[''3306''] }};Database=carwash_test_ci;User ID=root;SslMode=Disabled'
-        run: dotnet test --solution CarWash/CarWash.slnx --configuration Release --no-build --minimum-expected-tests 8
+        run: dotnet test --solution CarWash/CarWash.slnx --configuration Release --no-build --minimum-expected-tests 9

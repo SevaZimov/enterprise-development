@@ -6,6 +6,7 @@ using CarWash.Domain;
 namespace CarWash.Api.Tests;
 
 /// <summary>Проверки запросов к серверу.</summary>
+[Collection("MySQL")]
 public class ApiTests
 {
     [Fact(SkipUnless = nameof(MySqlApiFactory.IsConfigured), SkipType = typeof(MySqlApiFactory), Skip = "Нужна тестовая база MySQL.")]

@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../CarWash.Domain/CarWash.Domain.csproj" />
+    <ProjectReference Include="../CarWash.Contracts/CarWash.Contracts.csproj" />
   </ItemGroup>
 
 </Project>
