@@ -44,5 +44,11 @@ public sealed class CarWashDbContext(DbContextOptions<CarWashDbContext> options)
         order.HasOne<Vehicle>().WithMany().HasForeignKey(item => item.VehicleId).OnDelete(DeleteBehavior.Restrict);
         order.HasOne<Service>().WithMany().HasForeignKey(item => item.ServiceId).OnDelete(DeleteBehavior.Restrict);
         order.HasIndex(item => new { item.BoxNumber, item.ServiceStartTime });
+
+        var seed = new CarWashSeed();
+        client.HasData(seed.Clients);
+        vehicle.HasData(seed.Vehicles);
+        service.HasData(seed.Services);
+        order.HasData(seed.Orders);
     }
 }

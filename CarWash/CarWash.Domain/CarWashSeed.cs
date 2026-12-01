@@ -1,6 +1,4 @@
-using CarWash.Domain;
-
-namespace CarWash.Infrastructure.InMemory;
+namespace CarWash.Domain;
 
 /// <summary>Примеры данных автомойки.</summary>
 public sealed class CarWashSeed
