@@ -45,6 +45,40 @@ public class ApiTests
     }
 
     [Fact(SkipUnless = nameof(MySqlApiFactory.IsConfigured), SkipType = typeof(MySqlApiFactory), Skip = "Нужна тестовая база MySQL.")]
+    public async Task OrderTimeSurvivesApiRestart()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var time = new DateTimeOffset(2026, 9, 15, 10, 0, 0, TimeSpan.FromHours(4));
+        OrderEditDto request = new()
+        {
+            ClientId = 1,
+            VehicleId = 1,
+            ServiceId = 1,
+            ServiceStartTime = time,
+            BoxNumber = 1
+        };
+
+        Uri location;
+        await using (var factory = new MySqlApiFactory())
+        {
+            using var client = factory.CreateClient();
+            using var created = await client.PostAsJsonAsync("/api/orders", request, token);
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            location = Assert.IsType<Uri>(created.Headers.Location, exactMatch: false);
+        }
+
+        await using var restarted = new MySqlApiFactory();
+        using var restartedClient = restarted.CreateClient();
+        var saved = await restartedClient.GetFromJsonAsync<OrderDto>(location, token);
+        using var removed = await restartedClient.DeleteAsync(location, token);
+
+        Assert.NotNull(saved);
+        Assert.Equal(time.UtcDateTime, saved.ServiceStartTime.UtcDateTime);
+        Assert.Equal(TimeSpan.Zero, saved.ServiceStartTime.Offset);
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+    }
+
+    [Fact(SkipUnless = nameof(MySqlApiFactory.IsConfigured), SkipType = typeof(MySqlApiFactory), Skip = "Нужна тестовая база MySQL.")]
     public async Task OrderRejectsAWrongVehicleOwner()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

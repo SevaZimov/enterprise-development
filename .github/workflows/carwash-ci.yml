@@ -2,7 +2,6 @@ name: CarWash CI
 
 on:
   push:
-    branches: [main, lab1, lab2]
   pull_request:
     branches: [main]
 
@@ -18,8 +17,10 @@ jobs:
       mysql:
         image: mysql:8.4.9
         env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
-          MYSQL_ROOT_HOST: '%'
+          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+          MYSQL_DATABASE: carwash_test_ci
+          MYSQL_USER: carwash_ci
+          MYSQL_PASSWORD: '${{ github.run_id }}'
         ports:
           - 3306/tcp
         options: >-
@@ -46,5 +47,5 @@ jobs:
 
       - name: Run tests
         env:
-          CARWASH_TEST_CONNECTION: 'Server=127.0.0.1;Port=${{ job.services.mysql.ports[''3306''] }};Database=carwash_test_ci;User ID=root;SslMode=Disabled'
-        run: dotnet test --solution CarWash/CarWash.slnx --configuration Release --no-build --minimum-expected-tests 9
+          CARWASH_TEST_CONNECTION: 'Server=127.0.0.1;Port=${{ job.services.mysql.ports[''3306''] }};Database=carwash_test_ci;User ID=carwash_ci;Password=${{ github.run_id }};SslMode=Required'
+        run: dotnet test --solution CarWash/CarWash.slnx --configuration Release --no-build --minimum-expected-tests 10
