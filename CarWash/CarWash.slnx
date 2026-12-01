@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="CarWash.Api/CarWash.Api.csproj" />
+  <Project Path="CarWash.Api.Tests/CarWash.Api.Tests.csproj" />
   <Project Path="CarWash.AppHost/CarWash.AppHost.csproj" />
   <Project Path="CarWash.Application/CarWash.Application.csproj" />
   <Project Path="CarWash.Contracts/CarWash.Contracts.csproj" />

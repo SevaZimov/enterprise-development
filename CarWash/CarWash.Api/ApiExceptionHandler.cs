@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using CarWash.Application;
+using CarWash.Domain;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -40,7 +40,7 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
         }
         else
         {
-            logger.LogWarning("Запрос отклонён: {Reason}", exception.Message);
+            logger.LogWarning(exception, "Запрос отклонён: {Reason}", exception.Message);
         }
 
         context.Response.StatusCode = status;

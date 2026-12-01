@@ -1,20 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
-using CarWash.Api.Controllers;
 using CarWash.Contracts.Dto;
 using CarWash.Domain;
-using Microsoft.AspNetCore.Mvc.Testing;
 
-namespace CarWash.Tests;
+namespace CarWash.Api.Tests;
 
 /// <summary>Проверки запросов к серверу.</summary>
 public class ApiTests
 {
-    [Fact]
+    [Fact(SkipUnless = nameof(MySqlApiFactory.IsConfigured), SkipType = typeof(MySqlApiFactory), Skip = "Нужна тестовая база MySQL.")]
     public async Task ServiceCanBeCreatedUpdatedAndDeleted()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var factory = new WebApplicationFactory<ServicesController>();
+        await using var factory = new MySqlApiFactory();
         using var client = factory.CreateClient();
         ServiceEditDto request = new()
         {
@@ -45,11 +43,11 @@ public class ApiTests
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
 
-    [Fact]
+    [Fact(SkipUnless = nameof(MySqlApiFactory.IsConfigured), SkipType = typeof(MySqlApiFactory), Skip = "Нужна тестовая база MySQL.")]
     public async Task OrderRejectsAWrongVehicleOwner()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var factory = new WebApplicationFactory<ServicesController>();
+        await using var factory = new MySqlApiFactory();
         using var client = factory.CreateClient();
         OrderEditDto request = new()
         {
@@ -65,11 +63,11 @@ public class ApiTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    [Fact]
+    [Fact(SkipUnless = nameof(MySqlApiFactory.IsConfigured), SkipType = typeof(MySqlApiFactory), Skip = "Нужна тестовая база MySQL.")]
     public async Task ServiceWithOrdersCannotBeDeleted()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await using var factory = new WebApplicationFactory<ServicesController>();
+        await using var factory = new MySqlApiFactory();
         using var client = factory.CreateClient();
 
         using var removed = await client.DeleteAsync("/api/services/1", cancellationToken);

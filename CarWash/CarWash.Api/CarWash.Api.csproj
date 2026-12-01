@@ -15,7 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="../CarWash.Application/CarWash.Application.csproj" />
     <ProjectReference Include="../CarWash.Contracts/CarWash.Contracts.csproj" />
-    <ProjectReference Include="../CarWash.Infrastructure.InMemory/CarWash.Infrastructure.InMemory.csproj" />
+    <ProjectReference Include="../CarWash.Infrastructure.MySql/CarWash.Infrastructure.MySql.csproj" />
   </ItemGroup>
 
 </Project>
