@@ -6,9 +6,20 @@ var database = builder.AddMySql("mysql", password: password)
     .WithDataVolume()
     .AddDatabase("carwash");
 
-builder.AddProject<Projects.CarWash_Api>("api")
+var rabbitmq = builder.AddRabbitMQ("rabbitmq")
+    .WithDataVolume();
+
+var api = builder.AddProject<Projects.CarWash_Api>("api")
     .WithReference(database)
+    .WithReference(rabbitmq)
     .WaitFor(database)
+    .WaitFor(rabbitmq)
     .WithHttpHealthCheck("/health");
+
+builder.AddProject<Projects.CarWash_Generator>("generator")
+    .WithReference(rabbitmq)
+    .WithEnvironment("CarWashApiUrl", api.GetEndpoint("http"))
+    .WaitFor(rabbitmq)
+    .WaitFor(api);
 
 builder.Build().Run();

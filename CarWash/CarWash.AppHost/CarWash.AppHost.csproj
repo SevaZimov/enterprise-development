@@ -10,8 +10,10 @@
 
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.MySql" Version="13.6.5" />
+    <PackageReference Include="Aspire.Hosting.RabbitMQ" Version="13.6.5" />
     <PackageReference Include="MySqlConnector" Version="2.6.1" />
     <ProjectReference Include="../CarWash.Api/CarWash.Api.csproj" />
+    <ProjectReference Include="../CarWash.Generator/CarWash.Generator.csproj" />
   </ItemGroup>
 
 </Project>
