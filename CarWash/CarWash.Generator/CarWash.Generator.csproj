@@ -9,6 +9,7 @@
   <ItemGroup>
     <PackageReference Include="Bogus" Version="35.6.5" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.12" />
+    <PackageReference Include="RabbitMQ.Client" Version="7.2.0" />
     <ProjectReference Include="../CarWash.Contracts/CarWash.Contracts.csproj" />
   </ItemGroup>
 
