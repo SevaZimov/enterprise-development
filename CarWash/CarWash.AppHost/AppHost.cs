@@ -7,7 +7,8 @@ var database = builder.AddMySql("mysql", password: password)
     .AddDatabase("carwash");
 
 var rabbitmq = builder.AddRabbitMQ("rabbitmq")
-    .WithDataVolume();
+    .WithDataVolume()
+    .WithManagementPlugin();
 
 var api = builder.AddProject<Projects.CarWash_Api>("api")
     .WithReference(database)
