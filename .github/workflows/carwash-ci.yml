@@ -29,6 +29,19 @@ jobs:
           --health-timeout 5s
           --health-retries 15
 
+      rabbitmq:
+        image: rabbitmq:4.3
+        env:
+          RABBITMQ_DEFAULT_USER: carwash_ci
+          RABBITMQ_DEFAULT_PASS: '${{ github.run_id }}'
+        ports:
+          - 5672/tcp
+        options: >-
+          --health-cmd "gosu rabbitmq rabbitmq-diagnostics -q check_running"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 15
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -48,4 +61,5 @@ jobs:
       - name: Run tests
         env:
           CARWASH_TEST_CONNECTION: 'Server=127.0.0.1;Port=${{ job.services.mysql.ports[''3306''] }};Database=carwash_test_ci;User ID=carwash_ci;Password=${{ github.run_id }};SslMode=Required'
-        run: dotnet test --solution CarWash/CarWash.slnx --configuration Release --no-build --minimum-expected-tests 10
+          CARWASH_TEST_RABBITMQ: 'amqp://carwash_ci:${{ github.run_id }}@127.0.0.1:${{ job.services.rabbitmq.ports[''5672''] }}'
+        run: dotnet test --solution CarWash/CarWash.slnx --configuration Release --no-build --minimum-expected-tests 11
