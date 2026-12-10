@@ -1,4 +1,5 @@
 using CarWash.Api;
+using CarWash.Api.Messaging;
 using CarWash.Application;
 using CarWash.Application.Services;
 using CarWash.Contracts.Analytics;
@@ -16,6 +17,7 @@ builder.Services.AddHealthChecks();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+builder.Services.AddHostedService<OrderConsumer>();
 
 builder.Services.AddDbContext<CarWashDbContext>(options =>
 {

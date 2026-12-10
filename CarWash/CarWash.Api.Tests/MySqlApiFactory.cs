@@ -6,9 +6,13 @@ using MySql.Data.MySqlClient;
 namespace CarWash.Api.Tests;
 
 /// <summary>Запускает API с отдельной тестовой базой.</summary>
-public sealed class MySqlApiFactory : WebApplicationFactory<ServicesController>
+public sealed class MySqlApiFactory(bool enableMessaging = false) : WebApplicationFactory<ServicesController>
 {
     public static bool IsConfigured => !string.IsNullOrWhiteSpace(TestConnection);
+
+    public static bool IsMessagingConfigured => IsConfigured && !string.IsNullOrWhiteSpace(RabbitMqConnection);
+
+    internal static string? RabbitMqConnection => Environment.GetEnvironmentVariable("CARWASH_TEST_RABBITMQ");
 
     private static string? TestConnection => Environment.GetEnvironmentVariable("CARWASH_TEST_CONNECTION");
 
@@ -21,5 +25,10 @@ public sealed class MySqlApiFactory : WebApplicationFactory<ServicesController>
         }
 
         builder.UseSetting("ConnectionStrings:carwash", connection.ConnectionString);
+        builder.UseSetting("Messaging:Enabled", enableMessaging ? "true" : "false");
+        if (enableMessaging)
+        {
+            builder.UseSetting("ConnectionStrings:rabbitmq", RabbitMqConnection);
+        }
     }
 }
