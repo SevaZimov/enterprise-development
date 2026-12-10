@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Bogus" Version="35.6.5" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.12" />
     <ProjectReference Include="../CarWash.Contracts/CarWash.Contracts.csproj" />
   </ItemGroup>
