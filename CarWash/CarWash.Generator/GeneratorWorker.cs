@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace CarWash.Generator;
 
 internal sealed class GeneratorWorker(
@@ -23,7 +25,7 @@ internal sealed class GeneratorWorker(
                         order.VehicleId, order.ServiceStartTime, order.BoxNumber);
                 }
             }
-            catch (HttpRequestException error)
+            catch (Exception error) when (error is HttpRequestException or JsonException)
             {
                 logger.LogWarning(error, "Не удалось получить данные автомойки");
             }
