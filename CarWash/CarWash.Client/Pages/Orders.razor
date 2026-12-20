@@ -1,0 +1,201 @@
+@page "/orders"
+@using Microsoft.JSInterop
+@inject CarWashApi Api
+@inject IJSRuntime Js
+
+<PageTitle>Заказы — Автомойка</PageTitle>
+
+<div class="page-heading">
+    <h1>Заказы</h1>
+    <div class="actions">
+        <button type="button" disabled="@(_loading || _working)" @onclick="LoadAsync">Обновить</button>
+        <button type="button" class="primary" disabled="@(_loading || _working || _showForm || !_loaded)"
+                @onclick="() => OpenForm(null)">Новый заказ</button>
+    </div>
+</div>
+
+@if (_message is not null)
+{
+    <p class="message" role="status">@_message</p>
+}
+
+@if (_error is not null)
+{
+    <p class="message error" role="alert">@_error</p>
+}
+
+@if (_showForm)
+{
+    <OrderForm @key="_selectedOrder" Order="_selectedOrder" Vehicles="_vehicles" Services="_services"
+               Owners="_owners" Saving="_working" OnSave="SaveAsync" OnCancel="CloseForm" />
+}
+
+@if (_loading)
+{
+    <p role="status">Загрузка заказов…</p>
+}
+
+@if (_loaded)
+{
+    @if (_orders.Length == 0)
+    {
+        <p>Заказов пока нет.</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Автомобиль</th>
+                        <th scope="col">Клиент</th>
+                        <th scope="col">Услуга</th>
+                        <th scope="col">Бокс</th>
+                        <th scope="col">Начало по времени браузера</th>
+                        <th scope="col">Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in _orders)
+                    {
+                        <tr @key="order.Id">
+                            <td>@_vehicleNames.GetValueOrDefault(order.VehicleId, $"№{order.VehicleId}")</td>
+                            <td>@_owners.GetValueOrDefault(order.ClientId, $"№{order.ClientId}")</td>
+                            <td>@_serviceNames.GetValueOrDefault(order.ServiceId, $"№{order.ServiceId}")</td>
+                            <td>@order.BoxNumber</td>
+                            <td>@order.ServiceStartTime.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                            <td>
+                                <div class="actions">
+                                    <button type="button" disabled="@(_loading || _working || _showForm)"
+                                            @onclick="() => OpenForm(order)">Изменить</button>
+                                    <button type="button" class="danger" disabled="@(_loading || _working || _showForm)"
+                                            @onclick="() => DeleteAsync(order)">Удалить</button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    private const string Resource = "orders";
+    private OrderDto[] _orders = [];
+    private VehicleDto[] _vehicles = [];
+    private ServiceDto[] _services = [];
+    private Dictionary<int, string> _owners = [];
+    private Dictionary<int, string> _vehicleNames = [];
+    private Dictionary<int, string> _serviceNames = [];
+    private OrderDto? _selectedOrder;
+    private bool _showForm;
+    private bool _loading;
+    private bool _loaded;
+    private bool _working;
+    private string? _error;
+    private string? _message;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var orders = Api.ListAsync<OrderDto>(Resource);
+            var vehicles = Api.ListAsync<VehicleDto>("vehicles");
+            var clients = Api.ListAsync<ClientDto>("clients");
+            var services = Api.ListAsync<ServiceDto>("services");
+            await Task.WhenAll(orders, vehicles, clients, services);
+
+            _vehicles = await vehicles;
+            _services = await services;
+            _owners = (await clients).ToDictionary(client => client.Id, client => client.FullName);
+            _vehicleNames = _vehicles.ToDictionary(vehicle => vehicle.Id, vehicle => $"{vehicle.GovNumber} · {vehicle.Brand}");
+            _serviceNames = _services.ToDictionary(service => service.Id, service => service.Name);
+            _orders = (await orders).OrderByDescending(order => order.ServiceStartTime).ThenBy(order => order.Id).ToArray();
+            _loaded = true;
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        {
+            _error = error.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OpenForm(OrderDto? order)
+    {
+        _selectedOrder = order;
+        _showForm = true;
+        _error = null;
+        _message = null;
+    }
+
+    private void CloseForm()
+    {
+        _showForm = false;
+        _selectedOrder = null;
+        _error = null;
+    }
+
+    private async Task SaveAsync(OrderEditDto request)
+    {
+        _working = true;
+        _error = null;
+        try
+        {
+            if (_selectedOrder is { } order)
+            {
+                await Api.UpdateAsync(Resource, order.Id, request);
+                _message = "Заказ изменён.";
+            }
+            else
+            {
+                await Api.CreateAsync(Resource, request);
+                _message = "Заказ создан.";
+            }
+
+            CloseForm();
+            await LoadAsync();
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        {
+            _error = error.Message;
+        }
+        finally
+        {
+            _working = false;
+        }
+    }
+
+    private async Task DeleteAsync(OrderDto order)
+    {
+        if (!await Js.InvokeAsync<bool>("confirm", $"Удалить заказ №{order.Id}?"))
+        {
+            return;
+        }
+
+        _working = true;
+        _error = null;
+        _message = null;
+        try
+        {
+            await Api.DeleteAsync(Resource, order.Id);
+            _message = "Заказ удалён.";
+            await LoadAsync();
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        {
+            _error = error.Message;
+        }
+        finally
+        {
+            _working = false;
+        }
+    }
+}

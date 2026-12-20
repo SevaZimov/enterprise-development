@@ -1,0 +1,152 @@
+<section class="panel" aria-labelledby="order-form-heading">
+    <h2 id="order-form-heading">@(Order is null ? "Новый заказ" : $"Заказ №{Order.Id}")</h2>
+
+    <EditForm Model="_draft" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+        <div class="form-grid">
+            <div>
+                <label>
+                    Автомобиль
+                    <InputSelect @bind-Value="_draft.VehicleId" @bind-Value:after="VehicleChanged" disabled="@Saving">
+                        <option value="0">Выбери автомобиль</option>
+                        @foreach (var vehicle in Vehicles)
+                        {
+                            <option value="@vehicle.Id">@vehicle.GovNumber · @vehicle.Brand · @Owners.GetValueOrDefault(vehicle.ClientId, $"№{vehicle.ClientId}")</option>
+                        }
+                    </InputSelect>
+                </label>
+                <ValidationMessage For="() => _draft.VehicleId" />
+            </div>
+            <div>
+                <label>
+                    Услуга
+                    <InputSelect @bind-Value="_draft.ServiceId" disabled="@(Saving || !AvailableServices.Any())">
+                        <option value="0">Выбери услугу</option>
+                        @foreach (var service in AvailableServices)
+                        {
+                            <option value="@service.Id">@service.Name · @service.DurationMinutes мин.</option>
+                        }
+                    </InputSelect>
+                </label>
+                <ValidationMessage For="() => _draft.ServiceId" />
+            </div>
+            <div>
+                <label>
+                    Начало по времени браузера
+                    <InputDate @bind-Value="_draft.StartTime" Type="InputDateType.DateTimeLocal" step="1" disabled="@Saving" />
+                </label>
+                <ValidationMessage For="() => _draft.StartTime" />
+            </div>
+            <div>
+                <label>
+                    Бокс
+                    <InputNumber @bind-Value="_draft.BoxNumber" min="1" disabled="@Saving" />
+                </label>
+                <ValidationMessage For="() => _draft.BoxNumber" />
+            </div>
+        </div>
+
+        @if (Vehicles.Count == 0)
+        {
+            <p class="message">Добавь автомобиль, чтобы записать его на мойку.</p>
+        }
+        @if (SelectedVehicle is not null && !AvailableServices.Any())
+        {
+            <p class="message">Для этой категории автомобилей пока нет услуг.</p>
+        }
+        @if (_error is not null)
+        {
+            <p class="message error" role="alert">@_error</p>
+        }
+
+        <div class="actions">
+            <button type="submit" class="primary" disabled="@(Saving || !AvailableServices.Any())">Сохранить</button>
+            <button type="button" disabled="@Saving" @onclick="OnCancel">Отмена</button>
+        </div>
+    </EditForm>
+</section>
+
+@code {
+    [Parameter] public OrderDto? Order { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<VehicleDto> Vehicles { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<ServiceDto> Services { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyDictionary<int, string> Owners { get; set; } = new Dictionary<int, string>();
+    [Parameter] public bool Saving { get; set; }
+    [Parameter, EditorRequired] public EventCallback<OrderEditDto> OnSave { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnCancel { get; set; }
+
+    private readonly OrderDraft _draft = new();
+    private DateTime? _initialStartTime;
+    private string? _error;
+
+    private VehicleDto? SelectedVehicle => Vehicles.FirstOrDefault(vehicle => vehicle.Id == _draft.VehicleId);
+    private IEnumerable<ServiceDto> AvailableServices => SelectedVehicle is { } vehicle
+        ? Services.Where(service => service.Category == vehicle.Category)
+        : [];
+
+    protected override void OnInitialized()
+    {
+        if (Order is { } order)
+        {
+            var startTime = order.ServiceStartTime.LocalDateTime;
+            _initialStartTime = startTime.AddTicks(-(startTime.Ticks % TimeSpan.TicksPerSecond));
+            _draft.StartTime = _initialStartTime;
+            _draft.VehicleId = order.VehicleId;
+            _draft.ServiceId = order.ServiceId;
+            _draft.BoxNumber = order.BoxNumber;
+        }
+    }
+
+    private void VehicleChanged()
+    {
+        if (!AvailableServices.Any(service => service.Id == _draft.ServiceId))
+        {
+            _draft.ServiceId = 0;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        if (SelectedVehicle is not { } vehicle || _draft.StartTime is not { } startTime
+            || !AvailableServices.Any(service => service.Id == _draft.ServiceId))
+        {
+            _error = "Проверь автомобиль, услугу и время записи.";
+            return;
+        }
+
+        if (TimeZoneInfo.Local.IsInvalidTime(startTime))
+        {
+            _error = "Это местное время недоступно из-за перевода часов. Выбери другое время.";
+            return;
+        }
+
+        var start = Order is { } order && startTime == _initialStartTime
+            ? order.ServiceStartTime
+            : new DateTimeOffset(startTime);
+
+        await OnSave.InvokeAsync(new OrderEditDto
+        {
+            ClientId = vehicle.ClientId,
+            VehicleId = vehicle.Id,
+            ServiceId = _draft.ServiceId,
+            ServiceStartTime = start,
+            BoxNumber = _draft.BoxNumber
+        });
+    }
+
+    private sealed class OrderDraft
+    {
+        [Range(1, int.MaxValue, ErrorMessage = "Выбери автомобиль.")]
+        public int VehicleId { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Выбери услугу.")]
+        public int ServiceId { get; set; }
+
+        [Required(ErrorMessage = "Укажи время записи.")]
+        public DateTime? StartTime { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Номер бокса должен быть больше нуля.")]
+        public int BoxNumber { get; set; } = 1;
+    }
+}
