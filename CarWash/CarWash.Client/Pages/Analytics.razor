@@ -1,0 +1,254 @@
+@page "/analytics"
+@using System.Globalization
+@inject CarWashApi Api
+
+<PageTitle>Аналитика</PageTitle>
+
+<div class="page-heading">
+    <h1>Аналитика</h1>
+    <button class="button primary" type="button" @onclick="LoadSummaryAsync" disabled="@_summaryLoading">Обновить сводку</button>
+</div>
+
+@if (_summaryLoading)
+{
+    <p class="message" role="status">Сводка загружается…</p>
+}
+else if (_summaryError is not null)
+{
+    <p class="message error" role="alert">@_summaryError</p>
+}
+else
+{
+    <section class="panel">
+        <h2>Пять самых частых клиентов</h2>
+        @if (_topClients.Length == 0)
+        {
+            <p class="muted">Визитов пока нет.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table" aria-label="Пять самых частых клиентов">
+                    <thead>
+                        <tr><th scope="col">Клиент</th><th scope="col">Визиты</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var client in _topClients)
+                        {
+                            <tr><td>@client.FullName</td><td>@client.VisitCount</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="panel">
+        <h2>Пять самых популярных услуг</h2>
+        @if (_topServices.Length == 0)
+        {
+            <p class="muted">Заказов пока нет.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table" aria-label="Пять самых популярных услуг">
+                    <thead>
+                        <tr><th scope="col">Услуга</th><th scope="col">Заказы</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var service in _topServices)
+                        {
+                            <tr><td>@service.Name</td><td>@service.UsageCount</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="panel">
+        <h2>Выручка по услугам</h2>
+        @if (_revenue.Length == 0)
+        {
+            <p class="muted">Услуг пока нет.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="data-table" aria-label="Выручка по услугам">
+                    <thead>
+                        <tr><th scope="col">Услуга</th><th scope="col">Выручка, ₽</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var service in _revenue)
+                        {
+                            <tr><td>@service.Name</td><td>@service.Revenue.ToString("N2")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
+
+<section class="panel">
+    <h2>Автомобили на мойке</h2>
+    <form class="toolbar" @onsubmit="LoadVehiclesAsync" @onsubmit:preventDefault>
+        <label>
+            Дата и время (местные)
+            <input type="datetime-local" @bind="_at" aria-describedby="vehicles-time-help" disabled="@_vehiclesLoading" />
+        </label>
+        <button class="button" type="submit" disabled="@_vehiclesLoading">Показать автомобили</button>
+    </form>
+    <p class="muted" id="vehicles-time-help">Пустое поле означает текущее время.</p>
+
+    @if (_vehiclesLoading)
+    {
+        <p class="message" role="status">Список загружается…</p>
+    }
+    else if (_vehiclesError is not null)
+    {
+        <p class="message error" role="alert">@_vehiclesError</p>
+    }
+    else if (_vehicles is { Length: 0 })
+    {
+        <p class="message" role="status">В выбранное время на мойке нет автомобилей.</p>
+    }
+    else if (_vehicles is not null)
+    {
+        <div class="table-wrap">
+            <table class="data-table" aria-label="Автомобили на мойке">
+                <thead>
+                    <tr><th scope="col">Госномер</th><th scope="col">Марка</th><th scope="col">Категория</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var vehicle in _vehicles)
+                    {
+                        <tr>
+                            <td>@vehicle.GovNumber</td>
+                            <td>@vehicle.Brand</td>
+                            <td>@CategoryNames.Display(vehicle.Category)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+<section class="panel">
+    <h2>Когда освобождается бокс</h2>
+    <form class="toolbar" @onsubmit="LoadBoxAsync" @onsubmit:preventDefault>
+        <label>Номер бокса <input type="number" min="1" max="@int.MaxValue" required @bind="_boxNumber" disabled="@_boxLoading" /></label>
+        <button class="button" type="submit" disabled="@_boxLoading">Проверить бокс</button>
+    </form>
+
+    @if (_boxLoading)
+    {
+        <p class="message" role="status">Данные бокса загружаются…</p>
+    }
+    else if (_boxError is not null)
+    {
+        <p class="message error" role="alert">@_boxError</p>
+    }
+    else if (_box is { FreeFrom: { } freeFrom })
+    {
+        <p class="message" role="status">
+            Окончание последней записи в боксе №@_box.BoxNumber — @freeFrom.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) (местное время).
+        </p>
+    }
+    else if (_box is not null)
+    {
+        <p class="message" role="status">В боксе №@_box.BoxNumber записей нет.</p>
+    }
+</section>
+
+@code {
+    private const string AnalyticsPath = "api/analytics";
+    private TopClientDto[] _topClients = [];
+    private TopServiceDto[] _topServices = [];
+    private ServiceRevenueDto[] _revenue = [];
+    private VehicleDto[]? _vehicles;
+    private BoxAvailabilityDto? _box;
+    private DateTime? _at;
+    private int _boxNumber = 1;
+    private bool _summaryLoading;
+    private bool _vehiclesLoading;
+    private bool _boxLoading;
+    private string? _summaryError;
+    private string? _vehiclesError;
+    private string? _boxError;
+
+    protected override Task OnInitializedAsync()
+    {
+        return LoadSummaryAsync();
+    }
+
+    private async Task LoadSummaryAsync()
+    {
+        _summaryLoading = true;
+        _summaryError = null;
+        try
+        {
+            var clients = Api.ReadAsync<TopClientDto[]>($"{AnalyticsPath}/top-clients");
+            var services = Api.ReadAsync<TopServiceDto[]>($"{AnalyticsPath}/top-services");
+            var revenue = Api.ReadAsync<ServiceRevenueDto[]>($"{AnalyticsPath}/service-revenue");
+            await Task.WhenAll(clients, services, revenue);
+            _topClients = await clients;
+            _topServices = await services;
+            _revenue = await revenue;
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        {
+            _summaryError = $"Не удалось загрузить сводку. {error.Message}";
+        }
+        finally
+        {
+            _summaryLoading = false;
+        }
+    }
+
+    private async Task LoadVehiclesAsync()
+    {
+        _vehiclesLoading = true;
+        _vehiclesError = null;
+        try
+        {
+            var path = $"{AnalyticsPath}/vehicles-in-wash";
+            if (_at is { } time)
+            {
+                var localTime = new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Local));
+                path += $"?at={Uri.EscapeDataString(localTime.ToString("O", CultureInfo.InvariantCulture))}";
+            }
+
+            _vehicles = await Api.ReadAsync<VehicleDto[]>(path);
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        {
+            _vehiclesError = $"Не удалось загрузить автомобили. {error.Message}";
+        }
+        finally
+        {
+            _vehiclesLoading = false;
+        }
+    }
+
+    private async Task LoadBoxAsync()
+    {
+        _boxLoading = true;
+        _boxError = null;
+        try
+        {
+            _box = await Api.ReadAsync<BoxAvailabilityDto>($"{AnalyticsPath}/boxes/{_boxNumber}/availability");
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        {
+            _boxError = $"Не удалось загрузить данные бокса. {error.Message}";
+        }
+        finally
+        {
+            _boxLoading = false;
+        }
+    }
+}

@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 
 namespace CarWash.Client.Services;
 
@@ -16,7 +17,7 @@ internal sealed class CarWashApi(HttpClient http)
         await CheckAsync(response);
         try
         {
-            return await response.Content.ReadFromJsonAsync<T>()
+            return await response.Content.ReadFromJsonAsync(JsonType<T>())
                 ?? throw new HttpRequestException("Сервер вернул пустой ответ.");
         }
         catch (JsonException error)
@@ -27,13 +28,13 @@ internal sealed class CarWashApi(HttpClient http)
 
     public async Task CreateAsync<T>(string resource, T request)
     {
-        using var response = await http.PostAsJsonAsync($"api/{resource}", request);
+        using var response = await http.PostAsJsonAsync($"api/{resource}", request, JsonType<T>());
         await CheckAsync(response);
     }
 
     public async Task UpdateAsync<T>(string resource, int id, T request)
     {
-        using var response = await http.PutAsJsonAsync($"api/{resource}/{id}", request);
+        using var response = await http.PutAsJsonAsync($"api/{resource}/{id}", request, JsonType<T>());
         await CheckAsync(response);
     }
 
@@ -55,7 +56,7 @@ internal sealed class CarWashApi(HttpClient http)
         {
             try
             {
-                var problem = await response.Content.ReadFromJsonAsync<ApiProblem>();
+                var problem = await response.Content.ReadFromJsonAsync(CarWashJsonContext.Default.ApiProblem);
                 var errors = problem?.Errors?.Values.SelectMany(messages => messages).Distinct().ToArray();
                 message = errors is { Length: > 0 } ? string.Join(" ", errors) : problem?.Title;
             }
@@ -69,5 +70,9 @@ internal sealed class CarWashApi(HttpClient http)
             message ?? $"Ошибка сервера ({(int)response.StatusCode}).", null, response.StatusCode);
     }
 
-    private sealed record ApiProblem(string? Title, Dictionary<string, string[]>? Errors);
+    private static JsonTypeInfo<T> JsonType<T>()
+    {
+        return (JsonTypeInfo<T>?)CarWashJsonContext.Default.GetTypeInfo(typeof(T))
+            ?? throw new InvalidOperationException($"Не настроен JSON для {typeof(T).Name}.");
+    }
 }
