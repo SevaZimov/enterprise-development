@@ -10,4 +10,5 @@
   <Project Path="CarWash.Infrastructure.InMemory/CarWash.Infrastructure.InMemory.csproj" />
   <Project Path="CarWash.Infrastructure.MySql/CarWash.Infrastructure.MySql.csproj" />
   <Project Path="CarWash.Tests/CarWash.Tests.csproj" />
+  <Project Path="CarWash.Web/CarWash.Web.csproj" />
 </Solution>

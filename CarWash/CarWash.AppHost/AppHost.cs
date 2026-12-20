@@ -23,4 +23,9 @@ builder.AddProject<Projects.CarWash_Generator>("generator")
     .WaitFor(rabbitmq)
     .WaitFor(api);
 
+builder.AddProject<Projects.CarWash_Web>("web")
+    .WithReference(api)
+    .WithEnvironment("CarWashApiUrl", api.GetEndpoint("http"))
+    .WaitFor(api);
+
 builder.Build().Run();

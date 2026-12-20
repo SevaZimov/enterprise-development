@@ -14,6 +14,7 @@
     <PackageReference Include="MySqlConnector" Version="2.6.1" />
     <ProjectReference Include="../CarWash.Api/CarWash.Api.csproj" />
     <ProjectReference Include="../CarWash.Generator/CarWash.Generator.csproj" />
+    <ProjectReference Include="../CarWash.Web/CarWash.Web.csproj" />
   </ItemGroup>
 
 </Project>
