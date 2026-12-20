@@ -1,0 +1,90 @@
+@page "/vehicles"
+@inject CarWashApi Api
+
+<CatalogEditor TItem="VehicleDto" TForm="VehicleForm" TRequest="VehicleEditDto"
+               Title="Автомобили" Resource="vehicles" MakeForm="MakeForm" ToRequest="ToRequest" LoadItems="LoadAsync">
+    <Headings>
+        <th scope="col">Госномер</th>
+        <th scope="col">Марка</th>
+        <th scope="col">Категория</th>
+        <th scope="col">Владелец</th>
+    </Headings>
+    <Cells Context="vehicle">
+        <td>@vehicle.GovNumber</td>
+        <td>@vehicle.Brand</td>
+        <td>@CategoryNames.Display(vehicle.Category)</td>
+        <td>@(_clients.FirstOrDefault(client => client.Id == vehicle.ClientId)?.FullName ?? $"№ {vehicle.ClientId}")</td>
+    </Cells>
+    <Fields Context="form">
+        <label>Госномер <InputText @bind-Value="form.GovNumber" maxlength="20" /></label>
+        <label>Марка <InputText @bind-Value="form.Brand" maxlength="100" /></label>
+        <label>
+            Категория
+            <InputSelect @bind-Value="form.Category">
+                @foreach (var category in Enum.GetValues<VehicleCategory>())
+                {
+                    <option value="@category">@CategoryNames.Display(category)</option>
+                }
+            </InputSelect>
+        </label>
+        <label>
+            Владелец
+            <InputSelect @bind-Value="form.ClientId">
+                <option value="0">Выбери клиента</option>
+                @foreach (var client in _clients)
+                {
+                    <option value="@client.Id">@client.FullName</option>
+                }
+            </InputSelect>
+        </label>
+    </Fields>
+</CatalogEditor>
+
+@code {
+    private ClientDto[] _clients = [];
+
+    private async Task<VehicleDto[]> LoadAsync()
+    {
+        var clients = Api.ListAsync<ClientDto>("clients");
+        var vehicles = Api.ListAsync<VehicleDto>("vehicles");
+        await Task.WhenAll(clients, vehicles);
+        _clients = await clients;
+        return await vehicles;
+    }
+
+    private static VehicleForm MakeForm(VehicleDto? item)
+    {
+        return new()
+        {
+            GovNumber = item?.GovNumber ?? "",
+            Brand = item?.Brand ?? "",
+            Category = item?.Category ?? VehicleCategory.Car,
+            ClientId = item?.ClientId ?? 0
+        };
+    }
+
+    private static VehicleEditDto ToRequest(VehicleForm form)
+    {
+        return new()
+        {
+            GovNumber = form.GovNumber.Trim(),
+            Brand = form.Brand.Trim(),
+            Category = form.Category,
+            ClientId = form.ClientId
+        };
+    }
+
+    private sealed class VehicleForm
+    {
+        [Required(ErrorMessage = "Укажи госномер.")]
+        public string GovNumber { get; set; } = "";
+
+        [Required(ErrorMessage = "Укажи марку.")]
+        public string Brand { get; set; } = "";
+
+        [Range(1, int.MaxValue, ErrorMessage = "Выбери владельца.")]
+        public int ClientId { get; set; }
+
+        public VehicleCategory Category { get; set; }
+    }
+}

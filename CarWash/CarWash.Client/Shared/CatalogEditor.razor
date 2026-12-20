@@ -1,0 +1,196 @@
+@using CarWash.Contracts.Crud
+@typeparam TItem where TItem : IEntityDto
+@typeparam TForm where TForm : class
+@typeparam TRequest
+@inject CarWashApi Api
+
+<PageTitle>@Title</PageTitle>
+
+<div class="page-heading">
+    <h1>@Title</h1>
+    <div class="actions">
+        <button type="button" class="button" @onclick="LoadAsync" disabled="@(_loading || _busy)">Обновить</button>
+        <button type="button" class="button primary" @onclick="BeginCreate" disabled="@(!CanChange)">Добавить</button>
+    </div>
+</div>
+
+@if (_error is not null)
+{
+    <p class="message error" role="alert">@_error</p>
+}
+
+@if (_form is not null)
+{
+    <section class="panel">
+        <h2>@(_editId.HasValue ? "Редактирование" : "Новая запись")</h2>
+        <EditForm Model="_form" OnValidSubmit="SaveAsync" @key="_form">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
+            <fieldset disabled="@_busy">
+                <div class="form-grid">@Fields(_form)</div>
+                <div class="actions">
+                    <button class="button primary" type="submit">Сохранить</button>
+                    <button class="button" type="button" @onclick="Cancel">Отмена</button>
+                </div>
+            </fieldset>
+        </EditForm>
+    </section>
+}
+
+@if (_deleteId is int deleteId)
+{
+    <section class="panel">
+        <p>Удалить запись № @deleteId?</p>
+        <div class="actions">
+            <button type="button" class="button danger" @onclick="DeleteAsync" disabled="@_busy">Подтвердить удаление</button>
+            <button type="button" class="button" @onclick="Cancel" disabled="@_busy">Отмена</button>
+        </div>
+    </section>
+}
+
+@if (_loading)
+{
+    <p role="status">Загрузка…</p>
+}
+else if (_items.Length == 0 && _loaded)
+{
+    <p>Записей пока нет.</p>
+}
+else if (_items.Length > 0)
+{
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>@Headings<th scope="col">Действия</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var item in _items)
+                {
+                    <tr @key="item.Id">
+                        @Cells(item)
+                        <td>
+                            <div class="actions">
+                                <button type="button" class="button" @onclick="() => BeginEdit(item)" disabled="@(!CanChange)">Изменить</button>
+                                <button type="button" class="button danger" @onclick="() => BeginDelete(item.Id)" disabled="@(!CanChange)">Удалить</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Resource { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment Headings { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<TItem> Cells { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<TForm> Fields { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<TItem?, TForm> MakeForm { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<TForm, TRequest> ToRequest { get; set; } = default!;
+    [Parameter] public Func<Task<TItem[]>>? LoadItems { get; set; }
+
+    private TItem[] _items = [];
+    private TForm? _form;
+    private int? _editId;
+    private int? _deleteId;
+    private string? _error;
+    private bool _loading;
+    private bool _loaded;
+    private bool _busy;
+
+    private bool CanChange => _loaded && !_loading && !_busy && _form is null && !_deleteId.HasValue;
+
+    protected override Task OnInitializedAsync()
+    {
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _items = await (LoadItems?.Invoke() ?? Api.ListAsync<TItem>(Resource));
+            _loaded = true;
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        {
+            _error = error.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void BeginCreate()
+    {
+        _error = null;
+        _form = MakeForm(default);
+    }
+
+    private void BeginEdit(TItem item)
+    {
+        _error = null;
+        _editId = item.Id;
+        _form = MakeForm(item);
+    }
+
+    private void BeginDelete(int id)
+    {
+        _error = null;
+        _deleteId = id;
+    }
+
+    private void Cancel()
+    {
+        _form = null;
+        _editId = null;
+        _deleteId = null;
+        _error = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_form is null || _busy)
+        {
+            return;
+        }
+
+        var request = ToRequest(_form);
+        await ChangeAsync(() => _editId is int id
+            ? Api.UpdateAsync(Resource, id, request)
+            : Api.CreateAsync(Resource, request));
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_deleteId is int id && !_busy)
+        {
+            await ChangeAsync(() => Api.DeleteAsync(Resource, id));
+        }
+    }
+
+    private async Task ChangeAsync(Func<Task> change)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await change();
+            Cancel();
+            await LoadAsync();
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+        {
+            _error = error.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

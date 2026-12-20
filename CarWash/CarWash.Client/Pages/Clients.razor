@@ -1,0 +1,47 @@
+@page "/clients"
+
+<CatalogEditor TItem="ClientDto" TForm="ClientForm" TRequest="ClientEditDto"
+               Title="Клиенты" Resource="clients" MakeForm="MakeForm" ToRequest="ToRequest">
+    <Headings>
+        <th scope="col">ФИО</th>
+        <th scope="col">Телефон</th>
+    </Headings>
+    <Cells Context="client">
+        <td>@client.FullName</td>
+        <td>@client.PhoneNumber</td>
+    </Cells>
+    <Fields Context="form">
+        <label>ФИО <InputText @bind-Value="form.FullName" maxlength="200" /></label>
+        <label>Телефон <InputText @bind-Value="form.PhoneNumber" type="tel" maxlength="25" /></label>
+    </Fields>
+</CatalogEditor>
+
+@code {
+    private static ClientForm MakeForm(ClientDto? item)
+    {
+        return new()
+        {
+            FullName = item?.FullName ?? "",
+            PhoneNumber = item?.PhoneNumber ?? ""
+        };
+    }
+
+    private static ClientEditDto ToRequest(ClientForm form)
+    {
+        return new()
+        {
+            FullName = form.FullName.Trim(),
+            PhoneNumber = form.PhoneNumber.Trim()
+        };
+    }
+
+    private sealed class ClientForm
+    {
+        [Required(ErrorMessage = "Укажи ФИО.")]
+        public string FullName { get; set; } = "";
+
+        [Required(ErrorMessage = "Укажи телефон.")]
+        [Phone(ErrorMessage = "Проверь номер телефона.")]
+        public string PhoneNumber { get; set; } = "";
+    }
+}

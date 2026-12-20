@@ -1,0 +1,69 @@
+@page "/services"
+
+<CatalogEditor TItem="ServiceDto" TForm="ServiceForm" TRequest="ServiceEditDto"
+               Title="Услуги" Resource="services" MakeForm="MakeForm" ToRequest="ToRequest">
+    <Headings>
+        <th scope="col">Услуга</th>
+        <th scope="col">Категория</th>
+        <th scope="col">Цена, ₽</th>
+        <th scope="col">Длительность, мин</th>
+    </Headings>
+    <Cells Context="service">
+        <td>@service.Name</td>
+        <td>@CategoryNames.Display(service.Category)</td>
+        <td>@service.Price.ToString("N2")</td>
+        <td>@service.DurationMinutes</td>
+    </Cells>
+    <Fields Context="form">
+        <label>Название <InputText @bind-Value="form.Name" maxlength="200" /></label>
+        <label>
+            Категория
+            <InputSelect @bind-Value="form.Category">
+                @foreach (var category in Enum.GetValues<VehicleCategory>())
+                {
+                    <option value="@category">@CategoryNames.Display(category)</option>
+                }
+            </InputSelect>
+        </label>
+        <label>Цена, ₽ <InputNumber @bind-Value="form.Price" min="0" max="1000000000" step="0.01" /></label>
+        <label>Длительность, мин <InputNumber @bind-Value="form.DurationMinutes" min="1" /></label>
+    </Fields>
+</CatalogEditor>
+
+@code {
+    private static ServiceForm MakeForm(ServiceDto? item)
+    {
+        return new()
+        {
+            Name = item?.Name ?? "",
+            Category = item?.Category ?? VehicleCategory.Car,
+            Price = item?.Price ?? 0,
+            DurationMinutes = item?.DurationMinutes ?? 15
+        };
+    }
+
+    private static ServiceEditDto ToRequest(ServiceForm form)
+    {
+        return new()
+        {
+            Name = form.Name.Trim(),
+            Price = form.Price,
+            DurationMinutes = form.DurationMinutes,
+            Category = form.Category
+        };
+    }
+
+    private sealed class ServiceForm
+    {
+        [Required(ErrorMessage = "Укажи название услуги.")]
+        public string Name { get; set; } = "";
+
+        [Range(typeof(decimal), "0", "1000000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "Цена должна быть от 0 до 1 000 000 000 ₽.")]
+        public decimal Price { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Длительность должна быть не меньше минуты.")]
+        public int DurationMinutes { get; set; }
+
+        public VehicleCategory Category { get; set; }
+    }
+}
